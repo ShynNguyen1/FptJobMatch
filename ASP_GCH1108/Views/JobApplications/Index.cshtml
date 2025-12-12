@@ -6,6 +6,14 @@
 
 <h2>@ViewData["Title"]</h2>
 
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
 <table class="table table-striped">
     <thead>
         <tr>
@@ -23,10 +31,15 @@
                 <td>@item.Experience</td>
                 @if (item.Status == true)
                 {
-                    <td>Accepted</td>
-                } else
+                    <td><span class="badge bg-success">Accepted</span></td>
+                }
+                else if (item.Status == null)
                 {
-                    <td>Waiting</td>
+                    <td><span class="badge bg-danger">Rejected</span></td>
+                }
+                else
+                {
+                    <td><span class="badge bg-warning">Pending</span></td>
                 }
                 <td>
                     <a asp-action="Details" asp-route-id="@item.ApplicationId" class="btn btn-info btn-sm">Details</a>

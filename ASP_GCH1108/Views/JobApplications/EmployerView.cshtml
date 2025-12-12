@@ -6,13 +6,51 @@
 
 <h2>@ViewData["Title"]</h2>
 
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Search and Filter Form -->
+<form asp-action="EmployerView" method="get" class="mb-3">
+    <div class="row">
+        <div class="col-md-4">
+            <input type="text" name="searchString" class="form-control" placeholder="Search by name, job title..." value="@ViewBag.CurrentFilter" />
+        </div>
+        <div class="col-md-3">
+            <select name="statusFilter" class="form-control">
+                <option value="">All Status</option>
+                <option value="Pending" selected="@(ViewBag.StatusFilter == "Pending")">Pending</option>
+                <option value="Accepted" selected="@(ViewBag.StatusFilter == "Accepted")">Accepted</option>
+                <option value="Rejected" selected="@(ViewBag.StatusFilter == "Rejected")">Rejected</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="hidden" name="sortOrder" value="@ViewBag.CurrentSort" />
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a asp-action="EmployerView" class="btn btn-secondary">Clear</a>
+        </div>
+    </div>
+</form>
+
 <table class="table table-striped">
     <thead>
         <tr>
-            <th>Job Title</th>
-            <th>User Name</th>
-            <th>Experience</th>
-            <th>Status</th>
+            <th>
+                <a asp-action="EmployerView" asp-route-sortOrder="@ViewBag.JobSortParm" asp-route-searchString="@ViewBag.CurrentFilter" asp-route-statusFilter="@ViewBag.StatusFilter">Job Title</a>
+            </th>
+            <th>
+                <a asp-action="EmployerView" asp-route-sortOrder="@ViewBag.NameSortParm" asp-route-searchString="@ViewBag.CurrentFilter" asp-route-statusFilter="@ViewBag.StatusFilter">User Name</a>
+            </th>
+            <th>
+                <a asp-action="EmployerView" asp-route-sortOrder="@ViewBag.ExperienceSortParm" asp-route-searchString="@ViewBag.CurrentFilter" asp-route-statusFilter="@ViewBag.StatusFilter">Experience</a>
+            </th>
+            <th>
+                <a asp-action="EmployerView" asp-route-sortOrder="@ViewBag.StatusSortParm" asp-route-searchString="@ViewBag.CurrentFilter" asp-route-statusFilter="@ViewBag.StatusFilter">Status</a>
+            </th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -20,28 +58,35 @@
         @foreach (var item in Model)
         {
             <tr>
-                <td>@item.JobList.JobTitle</td>
-                <td>@item.User.Email</td>
-                <td>@item.Experience</td>
-                @if (item.Status == true)
-                {
-                    <td>Accepted</td>
-                }else
-                {
-                    <td>Waiting</td>
-                }
-
+                <td>@item.JobList?.JobTitle</td>
+                <td>@item.User?.Email</td>
+                <td>@item.Experience years</td>
                 <td>
-                    <form asp-action="Allow" method="post" style="display:inline;">
-                        <input type="hidden" name="id" value="@item.ApplicationId" />
-                        <button type="submit" class="btn btn-success">Allow</button>
-                    </form>
-                    <form asp-action="DetailEmployer" asp-route-id="@item.ApplicationId" style="display:inline;">
-                        <button type="submit" class="btn btn-info">Detail</button>
-                    </form>
+                    @if (item.Status == true)
+                    {
+                        <span class="badge bg-success">Accepted</span>
+                    }
+                    else if (item.Status == null)
+                    {
+                        <span class="badge bg-danger">Rejected</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning">Pending</span>
+                    }
+                </td>
+                <td>
+                    @if (item.Status != true)
+                    {
+                        <form asp-action="Allow" method="post" style="display:inline;">
+                            <input type="hidden" name="id" value="@item.ApplicationId" />
+                            <button type="submit" class="btn btn-success btn-sm">Accept</button>
+                        </form>
+                    }
+                    <a asp-action="DetailEmployer" asp-route-id="@item.ApplicationId" class="btn btn-info btn-sm">Details</a>
                     <form asp-action="DeleteEP" method="post" style="display:inline;" onsubmit="return confirmDelete();">
                         <input type="hidden" name="id" value="@item.ApplicationId" />
-                        <button type="submit" class="btn btn-danger">Delete</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                     </form>
                 </td>
             </tr>

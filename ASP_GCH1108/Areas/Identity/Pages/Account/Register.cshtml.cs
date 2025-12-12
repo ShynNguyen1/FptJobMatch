@@ -103,7 +103,11 @@ namespace ASP_GCH1108.Areas.Identity.Pages.Account
             [Display(Name = "Confirm password")]
             [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
             public string ConfirmPassword { get; set; }
+            
+            [Required(ErrorMessage = "Please select a role")]
+            [Display(Name = "Role")]
             public string Role { get; set; }
+            
             [ValidateNever]
             public IEnumerable<SelectListItem> RoleList { get; set; }
         }
@@ -114,10 +118,10 @@ namespace ASP_GCH1108.Areas.Identity.Pages.Account
             ReturnUrl = returnUrl;
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
-            // Lấy danh sách các vai trò và loại bỏ vai trò "Admin"
-            var roles = await _roleManager.Roles.Where(r => r.Name != "Admin").Select(r => r.Name).ToListAsync();
+            // Lấy tất cả các vai trò (bao gồm Admin)
+            var roles = await _roleManager.Roles.Select(r => r.Name).ToListAsync();
 
-            // Tạo danh sách SelectListItem từ danh sách vai trò đã lọc
+            // Tạo danh sách SelectListItem từ danh sách vai trò
             var roleList = roles.Select(role => new SelectListItem
             {
                 Text = role,
@@ -143,7 +147,44 @@ namespace ASP_GCH1108.Areas.Identity.Pages.Account
                 await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
                 var result = await _userManager.CreateAsync(user, Input.Password);
 
-                await _userManager.AddToRoleAsync(user, Input.Role);
+                if (result.Succeeded)
+                {
+                    // Only add role if it's provided and not empty
+                    if (!string.IsNullOrWhiteSpace(Input.Role))
+                    {
+                        // Verify role exists before adding
+                        var roleExists = await _roleManager.RoleExistsAsync(Input.Role);
+                        if (roleExists)
+                        {
+                            var addRoleResult = await _userManager.AddToRoleAsync(user, Input.Role);
+                            if (!addRoleResult.Succeeded)
+                            {
+                                foreach (var error in addRoleResult.Errors)
+                                {
+                                    ModelState.AddModelError(string.Empty, error.Description);
+                                }
+                                // Reload role list for redisplay
+                                await ReloadRoleListAsync();
+                                return Page();
+                            }
+                        }
+                        else
+                        {
+                            ModelState.AddModelError(string.Empty, $"Role '{Input.Role}' does not exist.");
+                            // Reload role list for redisplay
+                            await ReloadRoleListAsync();
+                            return Page();
+                        }
+                    }
+                    else
+                    {
+                        // Role is required
+                        ModelState.AddModelError(string.Empty, "Please select a role.");
+                        // Reload role list for redisplay
+                        await ReloadRoleListAsync();
+                        return Page();
+                    }
+                }
 
                 if (result.Succeeded)
                 {
@@ -178,7 +219,19 @@ namespace ASP_GCH1108.Areas.Identity.Pages.Account
             }
 
             // If we got this far, something failed, redisplay form
+            // Reload role list for redisplay
+            await ReloadRoleListAsync();
             return Page();
+        }
+
+        private async Task ReloadRoleListAsync()
+        {
+            var allRoles = await _roleManager.Roles.Select(r => r.Name).ToListAsync();
+            Input.RoleList = allRoles.Select(role => new SelectListItem
+            {
+                Text = role,
+                Value = role
+            }).ToList();
         }
 
         private IdentityUser CreateUser()

@@ -6,6 +6,18 @@
 
 <h2>@ViewData["Title"]</h2>
 
+<form asp-action="AvailableJobs" method="get" class="mb-3">
+    <div class="row">
+        <div class="col-md-8">
+            <input type="text" name="searchString" class="form-control" placeholder="Search by job title, description, or required qualifications..." value="@ViewData["CurrentFilter"]" />
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a asp-action="AvailableJobs" class="btn btn-secondary">Clear</a>
+        </div>
+    </div>
+</form>
+
 <table class="table table-striped">
     <thead>
         <tr>

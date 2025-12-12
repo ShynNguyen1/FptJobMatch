@@ -51,4 +51,56 @@ public class AccountController : Controller
         }
         return RedirectToAction(nameof(Index));
     }
+
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ResetPassword(string id)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null)
+        {
+            return NotFound();
+        }
+        ViewBag.UserId = id;
+        ViewBag.UserEmail = user.Email;
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ResetPassword(string id, string newPassword)
+    {
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null)
+        {
+            return NotFound();
+        }
+
+        if (string.IsNullOrEmpty(newPassword) || newPassword.Length < 6)
+        {
+            ModelState.AddModelError("", "Password must be at least 6 characters long.");
+            ViewBag.UserId = id;
+            ViewBag.UserEmail = user.Email;
+            return View();
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+        
+        if (result.Succeeded)
+        {
+            TempData["SuccessMessage"] = $"Password for {user.Email} has been reset successfully.";
+            return RedirectToAction(nameof(Index));
+        }
+        else
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError("", error.Description);
+            }
+            ViewBag.UserId = id;
+            ViewBag.UserEmail = user.Email;
+            return View();
+        }
+    }
 }

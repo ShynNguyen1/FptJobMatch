@@ -1,10 +1,11 @@
 ﻿@model IEnumerable<JobList>
 
 @{
-    ViewData["Title"] = "Job List";
+    ViewData["Title"] = "Pending Jobs - Awaiting Approval";
 }
 
-<h2>Job List</h2>
+<h2>Pending Jobs - Awaiting Approval</h2>
+<p class="text-muted">These jobs are waiting for admin approval before they can be viewed by job seekers.</p>
 
 <table class="table table-striped table-bordered">
     <thead class="thead-dark">
@@ -14,6 +15,9 @@
             </th>
             <th>
                 @Html.DisplayNameFor(model => model.JobTitle)
+            </th>
+            <th>
+                Category
             </th>
             <th>
                 Status
@@ -34,7 +38,10 @@
                     @Html.DisplayFor(modelItem => item.JobTitle)
                 </td>
                 <td>
-                    @(item.status ? "Allowed" : "Not Allowed")
+                    @(string.IsNullOrEmpty(item.Category) ? "N/A" : item.Category)
+                </td>
+                <td>
+                    <span class="badge bg-warning">Pending</span>
                 </td>
                 <td>
                     <a asp-action="Allow" asp-route-id="@item.JobId" class="btn btn-primary">Accept</a>

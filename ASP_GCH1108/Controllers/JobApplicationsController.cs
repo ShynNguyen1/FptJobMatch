@@ -39,7 +39,7 @@ namespace ASP_GCH1108.Controllers
         }
 
         [Authorize(Roles = "Employer")]
-        public async Task<IActionResult> EmployerView()
+        public async Task<IActionResult> EmployerView(string searchString, string sortOrder, string statusFilter)
         {
             var userId = _userManager.GetUserId(User);
 
@@ -50,14 +50,79 @@ namespace ASP_GCH1108.Controllers
                                                .ToListAsync();
 
             // Fetch JobApplications that have JobIds in the employerJobIds list
-            var employerApplications = await _context.JobApplication
+            var employerApplications = _context.JobApplication
                                                      .Include(j => j.JobList)
-                                                     //.Include(j => j.Qualification)
                                                      .Include(j => j.User)
-                                                     .Where(j => employerJobIds.Contains(j.JobId))
-                                                     .ToListAsync();
+                                                     .Where(j => employerJobIds.Contains(j.JobId));
 
-            return View(employerApplications);
+            // Search filter
+            if (!string.IsNullOrEmpty(searchString))
+            {
+                employerApplications = employerApplications.Where(a => 
+                    a.User.Email.Contains(searchString) || 
+                    a.JobList.JobTitle.Contains(searchString) ||
+                    a.Introduction.Contains(searchString));
+            }
+
+            // Status filter
+            if (!string.IsNullOrEmpty(statusFilter))
+            {
+                if (statusFilter == "Accepted")
+                {
+                    employerApplications = employerApplications.Where(a => a.Status == true);
+                }
+                else if (statusFilter == "Rejected")
+                {
+                    employerApplications = employerApplications.Where(a => a.Status == null);
+                }
+                else if (statusFilter == "Pending")
+                {
+                    employerApplications = employerApplications.Where(a => a.Status == false);
+                }
+            }
+
+            // Sorting
+            ViewBag.NameSortParm = sortOrder == "name" ? "name_desc" : "name";
+            ViewBag.JobSortParm = sortOrder == "job" ? "job_desc" : "job";
+            ViewBag.ExperienceSortParm = sortOrder == "experience" ? "experience_desc" : "experience";
+            ViewBag.StatusSortParm = sortOrder == "status" ? "status_desc" : "status";
+
+            switch (sortOrder)
+            {
+                case "name":
+                    employerApplications = employerApplications.OrderBy(a => a.User.Email);
+                    break;
+                case "name_desc":
+                    employerApplications = employerApplications.OrderByDescending(a => a.User.Email);
+                    break;
+                case "job":
+                    employerApplications = employerApplications.OrderBy(a => a.JobList.JobTitle);
+                    break;
+                case "job_desc":
+                    employerApplications = employerApplications.OrderByDescending(a => a.JobList.JobTitle);
+                    break;
+                case "experience":
+                    employerApplications = employerApplications.OrderBy(a => a.Experience);
+                    break;
+                case "experience_desc":
+                    employerApplications = employerApplications.OrderByDescending(a => a.Experience);
+                    break;
+                case "status":
+                    employerApplications = employerApplications.OrderBy(a => a.Status);
+                    break;
+                case "status_desc":
+                    employerApplications = employerApplications.OrderByDescending(a => a.Status);
+                    break;
+                default:
+                    employerApplications = employerApplications.OrderByDescending(a => a.ApplicationId);
+                    break;
+            }
+
+            ViewBag.CurrentFilter = searchString;
+            ViewBag.CurrentSort = sortOrder;
+            ViewBag.StatusFilter = statusFilter;
+
+            return View(await employerApplications.ToListAsync());
         }
 
 
@@ -129,19 +194,42 @@ namespace ASP_GCH1108.Controllers
         [Authorize(Roles = "JobSeeker")]
         public async Task<IActionResult> Create(JobApplication jobApplication, int jobId)
         {
-            if (ModelState.IsValid)
+        if (ModelState.IsValid)
+        {
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
             {
-                jobApplication.Status = false;
-                jobApplication.JobId = jobId;
-                jobApplication.UserId = _userManager.GetUserId(User);
+                ModelState.AddModelError("", "User ID is required.");
+                ViewData["JobId"] = jobId;
+                ViewData["ProfileId"] = new SelectList(_context.Profile, "ProfileId", "Name");
+                return View(jobApplication);
+            }
+            
+            // Verify job exists
+            var job = await _context.JobList.FindAsync(jobId);
+            if (job == null)
+            {
+                ModelState.AddModelError("", "Job not found.");
+                ViewData["JobId"] = jobId;
+                ViewData["ProfileId"] = new SelectList(_context.Profile, "ProfileId", "Name");
+                return View(jobApplication);
+            }
+            
+            jobApplication.Status = false;
+            jobApplication.JobId = jobId;
+            jobApplication.UserId = userId;
 
-                if (jobApplication.Picture != null)
-                {
-                    jobApplication.UrlImage = UploadedFile(jobApplication);
-                }
+            if (jobApplication.Picture != null)
+            {
+                jobApplication.UrlImage = UploadedFile(jobApplication);
+            }
 
-                _context.Add(jobApplication);
-                await _context.SaveChangesAsync();
+            _context.Add(jobApplication);
+            await _context.SaveChangesAsync();
+                
+                // Confirmation notification
+                TempData["SuccessMessage"] = $"Your application for {_context.JobList.Find(jobId)?.JobTitle} has been submitted successfully!";
+                
                 return RedirectToAction(nameof(Index));
             }
             ViewData["JobId"] = jobId;
@@ -307,6 +395,28 @@ namespace ASP_GCH1108.Controllers
             _context.Update(jobApplication);
             await _context.SaveChangesAsync();
 
+            TempData["SuccessMessage"] = "Application accepted successfully!";
+            return RedirectToAction(nameof(EmployerView));
+        }
+
+        // POST: JobApplications/Reject/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Employer")]
+        public async Task<IActionResult> Reject(int id)
+        {
+            var jobApplication = await _context.JobApplication.FindAsync(id);
+            if (jobApplication == null)
+            {
+                return NotFound();
+            }
+
+            // Set status to rejected (we can use null or a specific value)
+            jobApplication.Status = null; // null means rejected
+            _context.Update(jobApplication);
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Application rejected.";
             return RedirectToAction(nameof(EmployerView));
         }
 

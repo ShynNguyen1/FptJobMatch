@@ -17,6 +17,7 @@ namespace ASP_GCH1108.Models
         public string RequiredProfiles { get; set; }
         [Required]
         public DateTime ApplicationDeadline { get; set; }
+        public string? Category { get; set; } // Job category (e.g., IT, Marketing, Sales, etc.)
         public bool status { get; set; } = false;
 
         //User Id

@@ -37,6 +37,20 @@
         </div>
     </div>
     <div class="mb-3">
+        <label asp-for="Category" class="form-label">Job Category</label>
+        <select asp-for="Category" class="form-control">
+            <option value="">Select Category</option>
+            <option value="IT">IT</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Sales">Sales</option>
+            <option value="HR">HR</option>
+            <option value="Finance">Finance</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Design">Design</option>
+            <option value="Other">Other</option>
+        </select>
+    </div>
+    <div class="mb-3">
         <button type="submit" class="btn btn-primary">Save</button>
         <a asp-action="Index" class="btn btn-secondary">Back to List</a>
     </div>
